@@ -12,7 +12,7 @@ from typing import Any, Self
 
 from dotenv import load_dotenv
 
-MCP_ACTION_TIMEOUT_MS = 30_000
+MCP_ACTION_TIMEOUT_MS = 10_000
 
 
 class MCPError(Exception):

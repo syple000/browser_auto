@@ -12,7 +12,16 @@ src/
 
 `wrappers/mcp.py` 只负责 MCP 建联、指令传输和结果接收。业务步骤放在对应的 workflow 中。
 
-`miaoshou_erp_publish` 当前按顺序执行：打开妙手 ERP 页面、等待“创建产品”出现、获取精确 ref、点击按钮、等待“确定创建”出现。所有 Action 共用同一个 MCP 客户端和浏览器页面；任一步超时或结果不符合预期都会抛出带步骤名的 `WorkflowExecutionError`。
+`miaoshou_erp_publish` 当前按顺序执行：打开创建产品弹窗、引用并确认 `CXVLT` 模板、选择美国站、选择“2个工作日内发货”、选择运费模板“运费”和发货仓库“自建仓 / 库存维护”、填写中英文标题、上传产品素材图、为规格一新增并上传 3 张图片、选择规格二的 S/M/L/XL/XXL、选择尺码表 `CXVLT`，将全部 SKU 的申报价批量设置为 `100`，最后点击“确定创建”。所有 Action 共用同一个 MCP 客户端和浏览器页面；任一步超时、字段未按预期更新或页面返回表单错误，都会抛出带步骤名的 `WorkflowExecutionError`。
+
+流程默认使用以下图片，也可以通过 `execute(client, image_path=...)` 指定其他路径：
+
+```text
+C:\Users\syple\Desktop\微信图片_20250316162351.jpg
+C:\Users\syple\Desktop\微信图片_20250316162351 - 副本.jpg
+```
+
+Playwright 扩展模式目前会拒绝 `DOM.setFileInputFiles`。流程因此读取指定文件的字节，并只向产品素材图对应的 `input[name="uploadImgFile"]` 派发文件变更事件；上传后还会等待素材区域重新渲染，以确认页面确实接收了图片。
 
 ## 安装
 
