@@ -27,7 +27,11 @@ SITE_NAME = "美国站"
 SHIPPING_TIME = "2个工作日内发货"
 PRODUCT_TITLE = "测试产品"
 ENGLISH_TITLE = "test english title!!!!!!!!!!!!!!!!!"
+COLOR_NAME = "白色"
+MAIN_SKU = "CXVLT0878"
 DECLARED_PRICE = "100"
+SKU_DIMENSION_CM = "10"
+SKU_WEIGHT_G = "100"
 ELEMENT_WAIT_TIMEOUT_SECONDS = 60.0
 ELEMENT_POLL_INTERVAL_SECONDS = 1.0
 
@@ -64,9 +68,7 @@ async def execute(
 
     found, target = await _wait_for_button(client, CREATE_PRODUCT_TEXT, "等待创建产品按钮")
     results.append(found)
-    results.append(
-        await _click_target(client, "点击创建产品按钮", "创建产品按钮", target)
-    )
+    results.append(await _click_target(client, "点击创建产品按钮", "创建产品按钮", target))
 
     dialog, _ = await _wait_for_button(
         client,
@@ -110,9 +112,7 @@ async def execute(
         )
         results.append(snapshot)
 
-    results.append(
-        await _click_target(client, "选择 CXVLT 模板", "CXVLT 模板", template_item_ref)
-    )
+    results.append(await _click_target(client, "选择 CXVLT 模板", "CXVLT 模板", template_item_ref))
 
     confirmation, confirm_ref = await _wait_for_snapshot_ref(
         client,
@@ -149,9 +149,7 @@ async def execute(
     site, site_ref, site_checked = await _wait_for_site(client)
     results.append(site)
     if not site_checked:
-        results.append(
-            await _click_target(client, "选择美国站", "美国站复选框", site_ref)
-        )
+        results.append(await _click_target(client, "选择美国站", "美国站复选框", site_ref))
     results.append(
         await _wait_for_action(
             client,
@@ -242,9 +240,7 @@ async def execute(
         "等待运费模板下拉框",
     )
     results.append(freight)
-    results.append(
-        await _click_target(client, "打开运费模板列表", "运费模板选择", freight_ref)
-    )
+    results.append(await _click_target(client, "打开运费模板列表", "运费模板选择", freight_ref))
     freight_option, freight_option_ref = await _wait_for_snapshot_ref(
         client,
         lambda text: _extract_listitem_ref(text, "运费"),
@@ -297,9 +293,7 @@ async def execute(
         "等待发货仓库下拉框",
     )
     results.append(warehouse)
-    results.append(
-        await _click_target(client, "打开发货仓库列表", "发货仓库选择", warehouse_ref)
-    )
+    results.append(await _click_target(client, "打开发货仓库列表", "发货仓库选择", warehouse_ref))
     results.append(
         await _wait_for_action(
             client,
@@ -325,9 +319,7 @@ async def execute(
         "等待自建仓选项",
     )
     results.append(self_warehouse)
-    results.append(
-        await _click_target(client, "选择自建仓", "发货仓库自建仓", self_warehouse_ref)
-    )
+    results.append(await _click_target(client, "选择自建仓", "发货仓库自建仓", self_warehouse_ref))
     results.append(
         await _wait_for_action(
             client,
@@ -355,9 +347,7 @@ async def execute(
         "等待库存维护选项",
     )
     results.append(inventory)
-    results.append(
-        await _click_target(client, "选择库存维护", "库存维护复选框", inventory_ref)
-    )
+    results.append(await _click_target(client, "选择库存维护", "库存维护复选框", inventory_ref))
     results.append(
         await _run_step(
             "关闭发货仓库列表",
@@ -472,14 +462,159 @@ async def execute(
         )
     )
 
-    add_spec, add_spec_ref = await _wait_for_button(
-        client,
-        "+ 新增",
-        "等待规格一新增按钮",
-    )
-    results.append(add_spec)
     results.append(
-        await _click_target(client, "新增规格一", "规格一新增按钮", add_spec_ref)
+        await _wait_for_action(
+            client,
+            "新增规格一",
+            Action(
+                "browser_run_code_unsafe",
+                {
+                    "code": f"""async (page) => {{
+                        const addButton = page.locator('button.add-btn:visible')
+                            .filter({{ hasText: '+ 新增' }})
+                            .first();
+                        await addButton.waitFor({{ state: 'visible' }});
+                        await addButton.click();
+
+                        const colorInput = page.locator('.color-table:visible')
+                            .first()
+                            .locator('input[placeholder="请选择或自定义颜色"]')
+                            .first();
+                        await colorInput.waitFor({{ state: 'visible' }});
+                        await colorInput.click();
+
+                        const popoverId = await colorInput.locator('..').getAttribute(
+                            'aria-describedby'
+                        );
+                        if (!popoverId) throw new Error('颜色输入框没有关联弹层');
+                        const popover = page.locator(
+                            `[id="${{popoverId}}"]:visible`
+                        );
+                        await popover.waitFor({{ state: 'visible' }});
+                        const color = popover.getByText(
+                            {json.dumps(COLOR_NAME)},
+                            {{ exact: true }}
+                        );
+                        await color.waitFor({{ state: 'visible' }});
+                        await color.click();
+                        return true;
+                    }}"""
+                },
+            ),
+        )
+    )
+    results.append(
+        await _wait_for_action(
+            client,
+            "确认规格一颜色",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": f"""() => {{
+                        const button = [...document.querySelectorAll('button')].find(el =>
+                            el.getClientRects().length &&
+                            el.textContent.trim() === {json.dumps(CREATE_DIALOG_READY_TEXT)}
+                        );
+                        let dialog = button?.__vue__;
+                        while (dialog && dialog.$options?._scopeId !== 'data-v-7cd9b12c') {{
+                            dialog = dialog.$parent;
+                        }}
+                        const color = dialog?.itemDetail?.saleAttributes
+                            ?.find(attribute => attribute.name === '颜色')
+                            ?.values?.[0]?.name;
+                        if (color !== {json.dumps(COLOR_NAME)}) {{
+                            throw new Error(`规格一颜色未写入页面数据：${{color || '空'}}`);
+                        }}
+                        return color;
+                    }}"""
+                },
+            ),
+        )
+    )
+    results.append(
+        await _wait_for_action(
+            client,
+            "定位规格一主货号输入框",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": """() => {
+                        const tables = [...document.querySelectorAll('.jx-pro-virtual-table')];
+                        const table = tables.find(el => {
+                            const headers = [...el.querySelectorAll('.jx-pro-virtual-table__header-cell')]
+                                .map(cell => cell.textContent.trim());
+                            return headers.includes('图片') && headers.includes('主货号');
+                        });
+                        if (!table) throw new Error('规格一图片/主货号表格尚未出现');
+                        const headers = [...table.querySelectorAll('.jx-pro-virtual-table__header-cell')];
+                        const column = headers.findIndex(cell => cell.textContent.trim() === '主货号');
+                        const row = [...table.querySelectorAll('.jx-pro-virtual-table__row')]
+                            .find(el => el.querySelector('input'));
+                        const cells = [...(row?.children || [])]
+                            .filter(el => el.classList.contains('jx-pro-virtual-table__row-cell'));
+                        const input = [...(cells[column]?.querySelectorAll('input') || [])]
+                            .find(el => el.type === 'text' && !el.disabled);
+                        if (!input) throw new Error('规格一新增行的主货号输入框尚未出现');
+                        input.setAttribute('aria-label', '规格一主货号');
+                        input.scrollIntoView({ block: 'center', inline: 'nearest' });
+                        if (input.value) {
+                            const setter = Object.getOwnPropertyDescriptor(
+                                HTMLInputElement.prototype,
+                                'value'
+                            ).set;
+                            setter.call(input, '');
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            input.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                        return true;
+                    }"""
+                },
+            ),
+        )
+    )
+    results.append(
+        await _wait_for_action(
+            client,
+            "填写规格一主货号",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": f"""() => {{
+                        const input = document.querySelector('input[aria-label="规格一主货号"]');
+                        if (!input) throw new Error('已定位的规格一主货号输入框已失效');
+                        const setter = Object.getOwnPropertyDescriptor(
+                            HTMLInputElement.prototype,
+                            'value'
+                        ).set;
+                        input.focus();
+                        setter.call(input, {json.dumps(MAIN_SKU)});
+                        input.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                        input.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                        input.blur();
+                        return input.value;
+                    }}"""
+                },
+            ),
+        )
+    )
+    results.append(
+        await _wait_for_action(
+            client,
+            "确认规格一主货号",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": f"""() => {{
+                        const values = [...document.querySelectorAll('.color-table input[type="text"]')]
+                            .map(input => input.value).filter(Boolean);
+                        if (!values.includes({json.dumps(MAIN_SKU)})) {{
+                            throw new Error(`规格一主货号不正确：${{values.join(', ')}}`);
+                        }}
+                        return true;
+                    }}"""
+                },
+            ),
+        )
     )
     for image_number, sku_image in enumerate(SKU_IMAGE_PATHS, start=1):
         results.append(
@@ -536,37 +671,39 @@ async def execute(
                 ),
             )
         )
-        image_warning, image_warning_ref = await _wait_for_button(
+        image_warning = await _run_step(
+            f"检查第 {image_number} 张规格一图片尺寸提示",
+            Action("browser_find", {"text": "我知道了"}),
             client,
-            "我知道了",
-            f"等待第 {image_number} 张规格一图片尺寸提示",
         )
-        results.append(image_warning)
-        results.append(
-            await _click_target(
-                client,
-                f"关闭第 {image_number} 张规格一图片尺寸提示",
-                "规格一图片尺寸提示的我知道了按钮",
-                image_warning_ref,
+        image_warning_ref = _extract_button_ref(image_warning.text, "我知道了")
+        if image_warning_ref is not None:
+            results.append(image_warning)
+            results.append(
+                await _click_target(
+                    client,
+                    f"关闭第 {image_number} 张规格一图片尺寸提示",
+                    "规格一图片尺寸提示的我知道了按钮",
+                    image_warning_ref,
+                )
             )
-        )
-        results.append(
-            await _wait_for_action(
-                client,
-                f"确认第 {image_number} 张规格一图片尺寸提示已关闭",
-                Action(
-                    "browser_evaluate",
-                    {
-                        "function": """() => {
-                            const visible = [...document.querySelectorAll('[role="dialog"]')]
-                                .some(el => el.getClientRects().length && el.textContent.includes('上传图片像素要大于'));
-                            if (visible) throw new Error('规格一图片尺寸提示仍然可见');
-                            return true;
-                        }"""
-                    },
-                ),
+            results.append(
+                await _wait_for_action(
+                    client,
+                    f"确认第 {image_number} 张规格一图片尺寸提示已关闭",
+                    Action(
+                        "browser_evaluate",
+                        {
+                            "function": """() => {
+                                const visible = [...document.querySelectorAll('[role="dialog"]')]
+                                    .some(el => el.getClientRects().length && el.textContent.includes('上传图片像素要大于'));
+                                if (visible) throw new Error('规格一图片尺寸提示仍然可见');
+                                return true;
+                            }"""
+                        },
+                    ),
+                )
             )
-        )
 
     regular, regular_ref = await _wait_for_find_ref(
         client,
@@ -575,9 +712,7 @@ async def execute(
         "等待规格二常规码",
     )
     results.append(regular)
-    results.append(
-        await _click_target(client, "选择规格二常规码", "规格二常规码", regular_ref)
-    )
+    results.append(await _click_target(client, "选择规格二常规码", "规格二常规码", regular_ref))
     for size in ("S", "M", "L", "XL", "XXL"):
         results.append(
             await _wait_for_action(
@@ -664,9 +799,7 @@ async def execute(
         "等待尺码表下拉框",
     )
     results.append(size_table)
-    results.append(
-        await _click_target(client, "打开尺码表列表", "尺码表选择", size_table_ref)
-    )
+    results.append(await _click_target(client, "打开尺码表列表", "尺码表选择", size_table_ref))
     results.append(
         await _wait_for_action(
             client,
@@ -918,14 +1051,150 @@ async def execute(
         )
     )
 
-    create, create_ref = await _wait_for_button(
+    results.append(
+        await _wait_for_action(
+            client,
+            "填写全部 SKU 尺寸和重量",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": f"""() => {{
+                        const table = [...document.querySelectorAll('.jx-pro-virtual-table')]
+                            .find(el => {{
+                                const labels = [...el.querySelectorAll(
+                                    '.jx-pro-virtual-table__header > .jx-pro-virtual-table__header-cell'
+                                )].map(cell => cell.textContent.trim());
+                                return labels.some(label => label.startsWith('尺寸(CM)')) &&
+                                    labels.some(label => label.startsWith('重量(G)'));
+                            }});
+                        if (!table) throw new Error('SKU 尺寸和重量表格尚未出现');
+                        const headers = [...table.querySelectorAll(
+                            '.jx-pro-virtual-table__header > .jx-pro-virtual-table__header-cell'
+                        )];
+                        const dimensionColumn = headers.findIndex(
+                            cell => cell.textContent.trim().startsWith('尺寸(CM)')
+                        );
+                        const weightColumn = headers.findIndex(
+                            cell => cell.textContent.trim().startsWith('重量(G)')
+                        );
+                        const rows = [...table.querySelectorAll('.jx-pro-virtual-table__row')];
+                        if (!rows.length) throw new Error('SKU 行尚未生成');
+                        const setter = Object.getOwnPropertyDescriptor(
+                            HTMLInputElement.prototype,
+                            'value'
+                        ).set;
+                        const changed = [];
+                        for (const row of rows) {{
+                            const cells = [...row.children]
+                                .filter(el => el.classList.contains('jx-pro-virtual-table__row-cell'));
+                            const dimensionCell = cells[dimensionColumn];
+                            const weightCell = cells[weightColumn];
+                            const dimensionInputs = ['长', '宽', '高'].map(placeholder =>
+                                dimensionCell?.querySelector(`input[placeholder="${{placeholder}}"]`)
+                            );
+                            const weightInput = weightCell?.querySelector('input[type="text"]');
+                            if (dimensionInputs.some(input => !input) || !weightInput) {{
+                                throw new Error('SKU 行的尺寸或重量输入框不完整');
+                            }}
+                            for (const input of dimensionInputs) {{
+                                setter.call(input, {json.dumps(SKU_DIMENSION_CM)});
+                                changed.push(input);
+                            }}
+                            setter.call(weightInput, {json.dumps(SKU_WEIGHT_G)});
+                            changed.push(weightInput);
+                        }}
+                        for (const input of changed) {{
+                            input.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                            input.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                        }}
+                        changed.at(-1)?.blur();
+                        return rows.length;
+                    }}"""
+                },
+            ),
+        )
+    )
+    results.append(
+        await _wait_for_action(
+            client,
+            "确认全部 SKU 尺寸和重量",
+            Action(
+                "browser_evaluate",
+                {
+                    "function": f"""() => {{
+                        const table = [...document.querySelectorAll('.jx-pro-virtual-table')]
+                            .find(el => {{
+                                const labels = [...el.querySelectorAll(
+                                    '.jx-pro-virtual-table__header > .jx-pro-virtual-table__header-cell'
+                                )].map(cell => cell.textContent.trim());
+                                return labels.some(label => label.startsWith('尺寸(CM)')) &&
+                                    labels.some(label => label.startsWith('重量(G)'));
+                            }});
+                        if (!table) throw new Error('SKU 尺寸和重量表格不可见');
+                        const headers = [...table.querySelectorAll(
+                            '.jx-pro-virtual-table__header > .jx-pro-virtual-table__header-cell'
+                        )];
+                        const dimensionColumn = headers.findIndex(
+                            cell => cell.textContent.trim().startsWith('尺寸(CM)')
+                        );
+                        const weightColumn = headers.findIndex(
+                            cell => cell.textContent.trim().startsWith('重量(G)')
+                        );
+                        const rows = [...table.querySelectorAll('.jx-pro-virtual-table__row')];
+                        for (const row of rows) {{
+                            const cells = [...row.children]
+                                .filter(el => el.classList.contains('jx-pro-virtual-table__row-cell'));
+                            const dimensions = ['长', '宽', '高'].map(placeholder =>
+                                cells[dimensionColumn]?.querySelector(
+                                    `input[placeholder="${{placeholder}}"]`
+                                )?.value
+                            );
+                            const weight = cells[weightColumn]
+                                ?.querySelector('input[type="text"]')?.value;
+                            if (dimensions.some(value => value !== {json.dumps(SKU_DIMENSION_CM)})) {{
+                                throw new Error(`SKU 尺寸不正确：${{dimensions.join(' x ')}}`);
+                            }}
+                            if (weight !== {json.dumps(SKU_WEIGHT_G)}) {{
+                                throw new Error(`SKU 重量不正确：${{weight || ''}}`);
+                            }}
+                        }}
+                        return rows.length;
+                    }}"""
+                },
+            ),
+        )
+    )
+
+    create, _ = await _wait_for_button(
         client,
         CREATE_DIALOG_READY_TEXT,
         "等待确定创建按钮",
     )
     results.append(create)
     results.append(
-        await _click_target(client, "点击确定创建", "确定创建按钮", create_ref)
+        await _run_step(
+            "点击确定创建",
+            Action(
+                "browser_run_code_unsafe",
+                {
+                    "code": """async (page) => {
+                        const buttons = page.getByRole('button', {
+                            name: '确定创建',
+                            exact: true
+                        });
+                        for (let index = 0; index < await buttons.count(); index++) {
+                            const button = buttons.nth(index);
+                            if (await button.isVisible() && await button.isEnabled()) {
+                                await button.click();
+                                return true;
+                            }
+                        }
+                        throw new Error('没有可点击的确定创建按钮');
+                    }"""
+                },
+            ),
+            client,
+        )
     )
     results.append(await _wait_for_creation_result(client))
     return results
@@ -1107,9 +1376,44 @@ async def _wait_for_creation_result(client: PlaywrightMCPClient) -> MCPResult:
         errors = _extract_validation_errors(result.text)
         if errors:
             raise WorkflowExecutionError("确认创建结果", "；".join(errors))
+        try:
+            requests = await Action(
+                "browser_network_requests",
+                {"static": False, "filter": "createCollectBoxItem"},
+            ).execute(client)
+            request_indexes = _extract_network_request_indexes(requests.text)
+            if request_indexes:
+                response = await Action(
+                    "browser_network_request",
+                    {"index": request_indexes[-1], "part": "response-body"},
+                ).execute(client)
+                creation_error = _extract_creation_response_error(response.text)
+                if creation_error:
+                    raise WorkflowExecutionError("确认创建结果", creation_error)
+        except WorkflowExecutionError:
+            raise
+        except MCPError:
+            pass
         if loop.time() >= deadline:
             raise WorkflowExecutionError("确认创建结果", "创建弹窗未关闭，也未返回明确错误")
         await asyncio.sleep(ELEMENT_POLL_INTERVAL_SECONDS)
+
+
+def _extract_network_request_indexes(requests: str) -> list[int]:
+    return [int(index) for index in re.findall(r"(?m)^\s*(\d+)\. \[POST\]", requests)]
+
+
+def _extract_creation_response_error(response: str) -> str | None:
+    match = re.search(r"### Result\s*\n(.*?)(?:\n###|\Z)", response, re.DOTALL)
+    if match is None:
+        return None
+    try:
+        payload = json.loads(match.group(1).strip())
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict) or payload.get("result") != "fail":
+        return None
+    return str(payload.get("reason") or "妙手 ERP 返回创建失败")
 
 
 def _extract_button_ref(snapshot: str, label: str, *, last: bool = False) -> str | None:
@@ -1137,7 +1441,7 @@ def _extract_role_ref(snapshot: str, role: str, label: str) -> str | None:
 
 def _extract_listitem_ref(snapshot: str, label: str) -> str | None:
     patterns = (
-        rf'listitem \[ref=([^\]\s]+)\][^\n]*: {re.escape(label)}',
+        rf"listitem \[ref=([^\]\s]+)\][^\n]*: {re.escape(label)}",
         rf'listitem \[ref=([^\]\s]+)\][^\n]*:\s*\n\s*- generic "{re.escape(label)}"',
     )
     for pattern in patterns:
@@ -1155,7 +1459,7 @@ def _extract_template_confirm_ref(snapshot: str) -> str | None:
 
 def _extract_site_ref(snapshot: str) -> str | None:
     match = re.search(
-        r'generic \[ref=([^\]\s]+)\] \[cursor=pointer\]:\s*\n\s*'
+        r"generic \[ref=([^\]\s]+)\] \[cursor=pointer\]:\s*\n\s*"
         r'- generic \[ref=[^\]]+\]:\s*\n\s*- checkbox "美国站"',
         snapshot,
     )
@@ -1172,7 +1476,7 @@ def _extract_shipping_ref(snapshot: str) -> str | None:
 
 def _extract_validation_errors(snapshot: str) -> list[str]:
     messages = re.findall(
-        r'- (?:generic|paragraph) \[ref=[^\]]+\]: ([^\n]+)',
+        r"- (?:generic|paragraph) \[ref=[^\]]+\]: ([^\n]+)",
         snapshot,
     )
     markers = (
@@ -1180,21 +1484,33 @@ def _extract_validation_errors(snapshot: str) -> list[str]:
         "不能少于",
         "不能低于",
         "请选择",
+        "请输入",
         "上传失败",
         "创建失败",
         "产品信息有误",
     )
-    return list(dict.fromkeys(message for message in messages if any(x in message for x in markers)))
+    return list(
+        dict.fromkeys(message for message in messages if any(x in message for x in markers))
+    )
 
 
 def _image_upload_function(filename: str, encoded: str) -> str:
+    mime_type = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+    }.get(Path(filename).suffix.lower(), "application/octet-stream")
     return f"""() => {{
         const input = [...document.querySelectorAll('input[name="uploadImgFile"]')]
             .find(el => el.closest('.el-upload')?.getClientRects().length);
         if (!input) throw new Error('产品素材图的本地上传入口尚未出现');
         const binary = atob({json.dumps(encoded)});
         const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-        const file = new File([bytes], {json.dumps(filename, ensure_ascii=False)}, {{ type: 'image/jpeg' }});
+        const file = new File(
+            [bytes],
+            {json.dumps(filename, ensure_ascii=False)},
+            {{ type: {json.dumps(mime_type)} }}
+        );
         const transfer = new DataTransfer();
         transfer.items.add(file);
         input.files = transfer.files;

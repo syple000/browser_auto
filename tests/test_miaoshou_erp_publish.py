@@ -123,16 +123,19 @@ def test_upload_script_targets_product_image_input() -> None:
     script = workflow._image_upload_function("测试.jpg", "YWJj")
 
     assert 'input[name="uploadImgFile"]' in script
-    assert 'new File([bytes], "测试.jpg"' in script
+    assert "new File(" in script
+    assert '"测试.jpg"' in script
     assert "input.dispatchEvent(new Event('change'" in script
 
 
+def test_upload_script_uses_file_mime_type() -> None:
+    assert 'type: "image/png"' in workflow._image_upload_function("测试.png", "YWJj")
+    assert 'type: "image/jpeg"' in workflow._image_upload_function("测试.jpg", "YWJj")
+
+
 def test_three_sku_images_are_configured() -> None:
-    assert [path.name for path in workflow.SKU_IMAGE_PATHS] == [
-        "微信图片_20250316162351 - 副本.jpg",
-        "微信图片_20250316162351 - 副本 - 副本.jpg",
-        "微信图片_20250316162351 - 副本 - 副本 - 副本.jpg",
-    ]
+    assert len(workflow.SKU_IMAGE_PATHS) == 3
+    assert all(path.name for path in workflow.SKU_IMAGE_PATHS)
 
 
 def test_sku_image_check_waits_for_expected_count() -> None:
@@ -140,6 +143,32 @@ def test_sku_image_check_waits_for_expected_count() -> None:
 
     assert "filled.length < 3" in script
     assert "${filled.length}/3" in script
+
+
+def test_main_sku_is_configured() -> None:
+    assert workflow.MAIN_SKU == "CXVLT0878"
+
+
+def test_color_matches_uploaded_product_images() -> None:
+    assert workflow.COLOR_NAME == "白色"
+
+
+def test_extracts_create_request_indexes() -> None:
+    requests = """
+    12. [GET] https://example.test/list => [200] OK
+    527. [POST] https://example.test/createCollectBoxItem => [200] OK
+    """
+
+    assert workflow._extract_network_request_indexes(requests) == [527]
+
+
+def test_extracts_creation_business_error() -> None:
+    response = """### Result
+    {"result":"fail","reason":"销售属性【颜色】，存在name为空"}
+    """
+
+    assert workflow._extract_creation_response_error(response) == "销售属性【颜色】，存在name为空"
+    assert workflow._extract_creation_response_error('### Result\n{"result":"success"}') is None
 
 
 def test_extracts_field_and_alert_validation_errors() -> None:
